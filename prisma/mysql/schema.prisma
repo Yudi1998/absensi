@@ -1,0 +1,93 @@
+// Prisma schema - MySQL version
+// Jangan edit file ini secara manual jika ingin sinkron dengan prisma/postgresql/schema.prisma
+// Gunakan: npm run db:use:mysql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  HADIR
+  TERLAMBAT
+  ALPHA
+  IZIN
+  CUTI
+  LIBUR
+}
+
+enum LeaveType {
+  IZIN
+  SAKIT
+  CUTI
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            Int          @id @default(autoincrement())
+  name          String
+  email         String       @unique
+  password      String
+  role          Role         @default(EMPLOYEE)
+  employeeCode  String?      @unique
+  position      String?
+  department    String?
+  phone         String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  attendances   Attendance[]
+  leaveRequests LeaveRequest[] @relation("EmployeeLeaves")
+  reviewedLeaves LeaveRequest[] @relation("ReviewerLeaves")
+
+  @@map("users")
+}
+
+model Attendance {
+  id            Int               @id @default(autoincrement())
+  userId        Int
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date          DateTime          @db.Date
+  checkIn       DateTime?
+  checkOut      DateTime?
+  status        AttendanceStatus  @default(HADIR)
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([userId, date])
+  @@map("attendances")
+}
+
+model LeaveRequest {
+  id            Int          @id @default(autoincrement())
+  userId        Int
+  user          User         @relation("EmployeeLeaves", fields: [userId], references: [id], onDelete: Cascade)
+  type          LeaveType
+  startDate     DateTime     @db.Date
+  endDate       DateTime     @db.Date
+  reason        String       @db.Text
+  status        LeaveStatus  @default(PENDING)
+  reviewedById  Int?
+  reviewedBy    User?        @relation("ReviewerLeaves", fields: [reviewedById], references: [id])
+  reviewNote    String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@map("leave_requests")
+}
